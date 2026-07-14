@@ -2,8 +2,14 @@
 
 export function formatEuro(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) return "-";
-  if (value >= 1_000_000) return `€${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return `€${(value / 1_000).toFixed(0)}K`;
+  if (value >= 1_000_000) {
+    const m = value / 1_000_000;
+    return m % 1 === 0 ? `€${m}M` : `€${m.toFixed(1)}M`;
+  }
+  if (value >= 1_000) {
+    const k = value / 1_000;
+    return k % 1 === 0 ? `€${k}K` : `€${k.toFixed(0)}K`;
+  }
   return `€${value.toFixed(0)}`;
 }
 

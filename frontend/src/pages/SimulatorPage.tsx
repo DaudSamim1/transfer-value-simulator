@@ -6,7 +6,7 @@ import {
   confidenceLabel,
   deltaClass,
   formatDate,
-  formatEuroFull,
+  formatEuro,
   formatPct,
   titleCase,
 } from "../lib/format";
@@ -55,10 +55,10 @@ export default function SimulatorPage() {
 
       <div className="row-between">
         <div>
-          <h1 style={{ margin: "0 0 4px" }}>Transition Simulator</h1>
-          <div className="muted">
+          <h1 className="page-title">Negotiation scenario</h1>
+          <div className="page-subtitle">
             {profile ? profile.name : "Player"} &middot; current value{" "}
-            {formatEuroFull(profile?.market_value_eur)}
+            {formatEuro(profile?.market_value_eur)}
           </div>
         </div>
       </div>
@@ -66,7 +66,7 @@ export default function SimulatorPage() {
       <div className="sim-layout">
         {/* Controls */}
         <div className="card">
-          <h3 className="section-title">Simulate a move</h3>
+          <h3 className="section-title">Model a destination</h3>
           <DestinationPicker onChange={setDest} />
           <button
             className="btn primary"
@@ -74,7 +74,7 @@ export default function SimulatorPage() {
             disabled={!dest || running}
             onClick={run}
           >
-            {running ? "Analysing precedents..." : "Run simulation"}
+            {running ? "Reviewing precedents..." : "Run scenario"}
           </button>
           {dest && (
             <p className="faint" style={{ fontSize: 12.5, marginTop: 12 }}>
@@ -126,8 +126,8 @@ function SimulationResult({ sim }: { sim: TransitionSimulation }) {
 
         <div className="forecast">
           <div className="range">
-            {formatEuroFull(sim.predicted_low_eur)} &ndash;{" "}
-            {formatEuroFull(sim.predicted_high_eur)}
+            {formatEuro(sim.predicted_low_eur)} &ndash;{" "}
+            {formatEuro(sim.predicted_high_eur)}
           </div>
           <div className={`delta ${dcls}`}>
             {formatPct(sim.expected_delta_low_pct)} to{" "}
@@ -175,7 +175,7 @@ function SimulationResult({ sim }: { sim: TransitionSimulation }) {
       </div>
 
       <div className="card">
-        <h3 className="section-title">The scout's read</h3>
+        <h3 className="section-title">The scout&apos;s read</h3>
         <p className="narrative">{sim.narrative}</p>
       </div>
 

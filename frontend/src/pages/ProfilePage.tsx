@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { PlayerProfile } from "../api/types";
-import { formatEuroFull, titleCase } from "../lib/format";
+import { formatEuro, titleCase } from "../lib/format";
 import { ErrorState, Loading } from "../components/States";
 import PercentileBars from "../components/PercentileBars";
 import ValueHistoryChart from "../components/ValueHistoryChart";
@@ -41,7 +41,7 @@ export default function ProfilePage() {
   return (
     <div className="stack-lg">
       <Link to="/" className="back-link">
-        &larr; Back to search
+        &larr; Back to player search
       </Link>
 
       <div className="card pad-lg">
@@ -64,15 +64,13 @@ export default function ProfilePage() {
               {profile.club_name} &middot; {titleCase(profile.league_name)}
             </div>
             <div className="stat-grid">
-              <div className="stat">
+              <div className="stat stat-money">
                 <div className="k">Market value</div>
-                <div className="v">{formatEuroFull(profile.market_value_eur)}</div>
+                <div className="v">{formatEuro(profile.market_value_eur)}</div>
               </div>
-              <div className="stat">
+              <div className="stat stat-money">
                 <div className="k">Peak value</div>
-                <div className="v">
-                  {formatEuroFull(profile.highest_market_value_eur)}
-                </div>
+                <div className="v">{formatEuro(profile.highest_market_value_eur)}</div>
               </div>
               <div className="stat">
                 <div className="k">Age</div>
@@ -102,13 +100,14 @@ export default function ProfilePage() {
 
         <div style={{ marginTop: 24 }} className="row-between">
           <div className="faint">
-            Ready to test a move? Run the transition simulator for {profile.name}.
+            Ready to model a move? Run the transition simulator and see what
+            happened to comparable players in the same situation.
           </div>
           <button
             className="btn primary"
             onClick={() => navigate(`/players/${profile.player_id}/simulate`)}
           >
-            Open Transition Simulator &rarr;
+            Model this transfer &rarr;
           </button>
         </div>
       </div>

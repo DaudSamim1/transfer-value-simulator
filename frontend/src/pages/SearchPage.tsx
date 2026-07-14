@@ -1,61 +1,72 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, ApiError } from "../api/client";
+import { api } from "../api/client";
 import type { PlayerSummary } from "../api/types";
+import { useDebouncedSearch } from "../hooks/useDebouncedSearch";
 import { formatEuro, titleCase } from "../lib/format";
 import { ErrorState, Loading } from "../components/States";
 
 const FALLBACK_AVATAR =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
-    "<svg xmlns='http://www.w3.org/2000/svg' width='46' height='46'><rect width='46' height='46' rx='23' fill='%231b2440'/><text x='50%' y='56%' font-size='18' fill='%236b789e' text-anchor='middle' font-family='sans-serif'>?</text></svg>"
+    "<svg xmlns='http://www.w3.org/2000/svg' width='46' height='46'><rect width='46' height='46' rx='23' fill='%231a2e1f'/><text x='50%' y='56%' font-size='18' fill='%23c9a84c' text-anchor='middle' font-family='sans-serif'>?</text></svg>"
   );
+
+const EMPTY_RESULTS: PlayerSummary[] = [];
+
+function sortByValue(players: PlayerSummary[]): PlayerSummary[] {
+  return [...players].sort((a, b) => {
+    const av = a.market_value_eur ?? -1;
+    const bv = b.market_value_eur ?? -1;
+    return bv - av;
+  });
+}
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<PlayerSummary[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [touched, setTouched] = useState(false);
   const navigate = useNavigate();
-  const debounce = useRef<number | undefined>(undefined);
 
-  useEffect(() => {
-    if (query.trim().length < 2) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setTouched(true);
-    window.clearTimeout(debounce.current);
-    debounce.current = window.setTimeout(async () => {
-      try {
-        const res = await api.searchPlayers(query.trim(), 25);
-        setResults(res.results);
-        setError(null);
-      } catch (e) {
-        setError(e instanceof ApiError ? e.message : "Search failed.");
-      } finally {
-        setLoading(false);
-      }
-    }, 250);
-    return () => window.clearTimeout(debounce.current);
-  }, [query]);
+  const searchFn = useCallback(
+    (q: string, signal: AbortSignal) =>
+      api.searchPlayers(q, 25, signal).then((res) => sortByValue(res.results)),
+    []
+  );
+
+  const { results, loading, error, searched } = useDebouncedSearch(
+    EMPTY_RESULTS,
+    { query, search: searchFn, delayMs: 400 }
+  );
+
+  const sortedResults = useMemo(() => sortByValue(results), [results]);
 
   return (
     <>
       <section className="hero">
-        <h1>Where does this player's value go next?</h1>
+        <span className="hero-eyebrow">Transfer negotiation support</span>
+        <h1>
+          If we sign this player,
+          <em> what happens to their value?</em>
+        </h1>
         <p>
-          Search a player, see their profile in context, then simulate a move to
-          any club or league &mdash; grounded in real, named historical
-          transitions, not a black-box score.
+          Built for the boardroom, not the data science lab. Search a target,
+          review their profile in plain context, then stress-test a move with
+          real named precedents — the kind of evidence you can bring into a
+          negotiation.
         </p>
+
+        <div className="hero-features">
+          <span className="feature-chip">Named historical comps</span>
+          <span className="feature-chip">Value range, not a guess</span>
+          <span className="feature-chip">Honest uncertainty</span>
+        </div>
+
         <div className="search-box">
+          <span className="search-icon" aria-hidden="true">
+            ⌕
+          </span>
           <input
             autoFocus
-            placeholder="Search a player  e.g. Bellingham, Osimhen, Wirtz..."
+            placeholder="Find a player — e.g. Bellingham, Osimhen, Wirtz..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -63,17 +74,27 @@ export default function SearchPage() {
       </section>
 
       {error && <ErrorState message={error} />}
-      {loading && <Loading label="Searching..." />}
+      {loading && <Loading label="Searching squad database..." />}
+
+      {!loading && sortedResults.length > 0 && (
+        <div className="results-header">
+          <span className="results-count">
+            {sortedResults.length} player{sortedResults.length !== 1 ? "s" : ""} found
+          </span>
+          <span className="results-sort">Sorted by market value · highest first</span>
+        </div>
+      )}
 
       {!loading && (
         <div className="results">
-          {results.map((p) => (
+          {sortedResults.map((p, index) => (
             <div
               key={p.player_id}
               className="player-row"
               onClick={() => navigate(`/players/${p.player_id}`)}
               role="button"
             >
+              <span className="rank-badge">{index + 1}</span>
               <img
                 className="avatar"
                 src={p.image_url ?? FALLBACK_AVATAR}
@@ -89,11 +110,16 @@ export default function SearchPage() {
                   {p.age ? ` · ${p.age}y` : ""}
                 </div>
               </div>
-              <div className="value">{formatEuro(p.market_value_eur)}</div>
+              <div className="value-pill">
+                <span className="value-label">Market value</span>
+                <span className="value">{formatEuro(p.market_value_eur)}</span>
+              </div>
             </div>
           ))}
-          {touched && !loading && results.length === 0 && query.trim().length >= 2 && (
-            <div className="center-state">No players match "{query}".</div>
+          {searched && !loading && sortedResults.length === 0 && query.trim().length >= 2 && (
+            <div className="center-state card empty-search">
+              No players match &ldquo;{query}&rdquo;. Try a surname or full name.
+            </div>
           )}
         </div>
       )}
