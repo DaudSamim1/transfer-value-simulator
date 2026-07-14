@@ -13,8 +13,8 @@ class PlayerRepository:
     def search(self, query: str, limit: int = 20) -> pd.DataFrame:
         """Case- and accent-insensitive substring match on player name.
 
-        Ranks exact prefix matches first, then by current market value so the
-        most recognisable player surfaces at the top.
+        Results are ranked by current market value (highest first) so the most
+        commercially relevant players surface at the top for board-level review.
         """
         norm = normalize_text(query)
         if not norm:
@@ -22,13 +22,12 @@ class PlayerRepository:
         df = self._players
         mask = df["name_norm"].str.contains(norm, regex=False, na=False)
         hits = df[mask].copy()
-        hits["_starts"] = hits["name_norm"].str.startswith(norm)
         hits = hits.sort_values(
-            ["_starts", "market_value_in_eur"],
-            ascending=[False, False],
+            "market_value_in_eur",
+            ascending=False,
             na_position="last",
         )
-        return hits.head(limit).drop(columns="_starts")
+        return hits.head(limit)
 
     def get(self, player_id: int) -> pd.Series | None:
         df = self._players
