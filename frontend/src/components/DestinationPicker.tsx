@@ -63,6 +63,7 @@ export default function DestinationPicker({
         <div className="field">
           <label>Pick a destination league</label>
           <select
+            className="league-select"
             defaultValue=""
             onChange={(e) => {
               const lg = leagues.find((l) => l.league_id === e.target.value);
