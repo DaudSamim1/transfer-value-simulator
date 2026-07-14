@@ -1,0 +1,18 @@
+{
+  "horizon_days": 365,
+  "after_window_days": [
+    180,
+    550
+  ],
+  "before_window_days": 365,
+  "league_tier_count": 5,
+  "stats_since": "2021-07-01",
+  "counts": {
+    "players": 50149,
+    "valuations": 507814,
+    "clubs": 796,
+    "leagues": 32,
+    "transitions": 7505,
+    "player_stats": 9327
+  }
+}
