@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { ClubOption, LeagueOption } from "../api/types";
+import { useDebouncedSearch } from "../hooks/useDebouncedSearch";
 import { titleCase } from "../lib/format";
 
 export interface DestinationSelection {
@@ -8,6 +9,8 @@ export interface DestinationSelection {
   leagueId?: string;
   label: string;
 }
+
+const EMPTY_CLUBS: ClubOption[] = [];
 
 export default function DestinationPicker({
   onChange,
@@ -17,24 +20,21 @@ export default function DestinationPicker({
   const [mode, setMode] = useState<"league" | "club">("league");
   const [leagues, setLeagues] = useState<LeagueOption[]>([]);
   const [clubQuery, setClubQuery] = useState("");
-  const [clubs, setClubs] = useState<ClubOption[]>([]);
-  const debounce = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     api.listLeagues().then(setLeagues).catch(() => setLeagues([]));
   }, []);
 
-  useEffect(() => {
-    if (mode !== "club" || clubQuery.trim().length < 2) {
-      setClubs([]);
-      return;
-    }
-    window.clearTimeout(debounce.current);
-    debounce.current = window.setTimeout(() => {
-      api.searchClubs(clubQuery.trim(), 15).then(setClubs).catch(() => setClubs([]));
-    }, 250);
-    return () => window.clearTimeout(debounce.current);
-  }, [clubQuery, mode]);
+  const searchClubs = useCallback(
+    (q: string, signal: AbortSignal) => api.searchClubs(q, 15, signal),
+    []
+  );
+
+  const { results: clubs } = useDebouncedSearch(EMPTY_CLUBS, {
+    query: mode === "club" ? clubQuery : "",
+    search: searchClubs,
+    delayMs: 400,
+  });
 
   return (
     <div>
@@ -110,7 +110,6 @@ export default function DestinationPicker({
                   onClick={() => {
                     onChange({ clubId: c.club_id, label: c.club_name });
                     setClubQuery(c.club_name);
-                    setClubs([]);
                   }}
                 >
                   <div className="who">

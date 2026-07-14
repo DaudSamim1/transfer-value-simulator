@@ -15,8 +15,8 @@ class ApiError extends Error {
   }
 }
 
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`);
+async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, { signal });
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -31,16 +31,22 @@ async function get<T>(path: string): Promise<T> {
 }
 
 export const api = {
-  searchPlayers: (q: string, limit = 20) =>
-    get<SearchResponse>(`/api/players/search?q=${encodeURIComponent(q)}&limit=${limit}`),
+  searchPlayers: (q: string, limit = 20, signal?: AbortSignal) =>
+    get<SearchResponse>(
+      `/api/players/search?q=${encodeURIComponent(q)}&limit=${limit}`,
+      signal
+    ),
 
   getProfile: (playerId: number) =>
     get<PlayerProfile>(`/api/players/${playerId}`),
 
   listLeagues: () => get<LeagueOption[]>(`/api/leagues`),
 
-  searchClubs: (q: string, limit = 20) =>
-    get<ClubOption[]>(`/api/clubs/search?q=${encodeURIComponent(q)}&limit=${limit}`),
+  searchClubs: (q: string, limit = 20, signal?: AbortSignal) =>
+    get<ClubOption[]>(
+      `/api/clubs/search?q=${encodeURIComponent(q)}&limit=${limit}`,
+      signal
+    ),
 
   simulate: (
     playerId: number,
