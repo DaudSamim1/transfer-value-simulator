@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+backend/.venv/
+.pytest_cache/
+
+# Raw dataset (large; regenerate with scripts/download_data.py + build_transitions.py)
+backend/data/raw/
+
+# Node / frontend
+frontend/node_modules/
+frontend/dist/
+
+# Local env + logs
+.env
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
