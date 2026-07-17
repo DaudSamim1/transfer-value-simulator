@@ -330,3 +330,65 @@ option.
 3. Deploy the backend elsewhere (e.g. Render web service from `backend/Dockerfile`).
 4. Add Vercel env var **`VITE_API_BASE`** = `https://your-api.onrender.com` (no trailing slash).
 5. Redeploy the frontend so Vite bakes in the API URL.
+
+## Deploy on Render (recommended for full stack)
+
+Render runs the **FastAPI backend in Docker** (with your parquet data) and hosts the
+**React app as a static site**. This avoids Vercel’s serverless cold-start limits
+for pandas.
+
+### Option A — Blueprint (easiest)
+
+1. Push this repo to GitHub.
+2. [Render Dashboard](https://dashboard.render.com/) → **New** → **Blueprint**.
+3. Connect the repo; Render reads [`render.yaml`](render.yaml).
+4. Apply the blueprint. You get two services:
+   - **`transfer-value-api`** — Docker web service (`backend/Dockerfile`)
+   - **`transfer-value-web`** — static site; `VITE_API_BASE` is set from the API’s
+     `RENDER_EXTERNAL_URL` at build time.
+5. Open the **static site URL** (e.g. `https://transfer-value-web.onrender.com`).
+   The first API call after idle may take ~30s on the **free** plan while the API wakes up.
+
+Health check: `https://transfer-value-api.onrender.com/api/health`
+
+### Option B — Manual (two services)
+
+**1. Backend (Web Service)**
+
+| Setting | Value |
+|--------|--------|
+| Type | Web Service |
+| Runtime | Docker |
+| Root Directory | `backend` |
+| Dockerfile | `./Dockerfile` |
+| Plan | Free (or paid for always-on) |
+
+No extra env vars required; `DATA_DIR` defaults to `data/prep` inside the image.
+
+**2. Frontend (Static Site)**
+
+| Setting | Value |
+|--------|--------|
+| Root Directory | `frontend` |
+| Build Command | `npm install && npm run build` |
+| Publish Directory | `dist` |
+
+**Environment variable (required at build time):**
+
+| Key | Value |
+|-----|--------|
+| `VITE_API_BASE` | `https://<your-api-service>.onrender.com` (no trailing slash) |
+
+Add a **Rewrite** rule: `/*` → `/index.html` (SPA routing).
+
+Redeploy the static site after the API URL is final so the build picks up `VITE_API_BASE`.
+
+### Render vs Vercel for this project
+
+| | Render | Vercel (`vercel.json`) |
+|--|--------|------------------------|
+| API | Long-lived Docker container | Serverless Python |
+| Cold start | ~30s after sleep (free tier) | Heavy pandas import; 10s limit on Hobby |
+| Best for | **Full stack / assessment demo** | Frontend-only + external API |
+
+Docker Compose on your machine is still the fastest local experience.
