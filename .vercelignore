@@ -1,0 +1,9 @@
+backend/.venv
+backend/data/raw
+backend/tests
+backend/scripts
+**/__pycache__
+**/*.pyc
+*.pdf
+.git
+frontend/node_modules

@@ -280,3 +280,53 @@ python scripts/build_transitions.py   # -> data/prep/*.parquet
 
 See [`.env.example`](.env.example): `FRONTEND_PORT`, `BACKEND_PORT`, and
 `DATA_DIR` (path inside the backend container to the parquet artefacts).
+
+## Deploy on Vercel (frontend + API on one project)
+
+This repo includes a [`vercel.json`](vercel.json) that builds the React app and
+runs the FastAPI backend as a **Python serverless function** at `/api/*`, with
+the same-origin setup as Docker (no `VITE_API_BASE` needed).
+
+### Steps
+
+1. Push the repo to GitHub (if not already).
+2. Go to [vercel.com/new](https://vercel.com/new) → **Import** your repository.
+3. Leave **Root Directory** as the repo root (`.`).
+4. Vercel reads `vercel.json` automatically:
+   - **Build:** `frontend` (Vite → `frontend/dist`)
+   - **API:** [`api/index.py`](api/index.py) bundles [`backend/app`](backend/app) and [`backend/data/prep`](backend/data/prep) via `includeFiles`
+5. Click **Deploy**.
+
+After deploy, open your `*.vercel.app` URL. Test the API at `/api/health`.
+
+### Optional env vars (Vercel → Project → Settings → Environment Variables)
+
+| Variable | Purpose |
+|---|---|
+| `DATA_DIR` | Only if you relocate parquet files; default is `backend/data/prep` inside the function bundle |
+| `CORS_ORIGINS` | Comma-separated extra origins (e.g. a custom domain) |
+
+CORS already allows `https://*.vercel.app` and the current deployment URL.
+
+### Plan / limits (important)
+
+The API loads **pandas + ~5MB of parquet** on cold start. That can take several
+seconds and needs enough memory:
+
+- **Hobby:** function timeout is **10s** and memory is limited — the first API
+  request after idle may time out. If that happens, upgrade to **Pro** (see
+  `maxDuration: 60` in `vercel.json`) or use the split deploy below.
+- **Pro:** usually sufficient for this demo workload.
+
+For a production-grade API, many teams host the **frontend on Vercel** and the
+**backend on Render/Railway/Fly** (Docker), then set `VITE_API_BASE` to the
+backend URL at build time. Docker Compose remains the simplest local/full-stack
+option.
+
+### Split deploy (frontend on Vercel only)
+
+1. In Vercel, set **Root Directory** to `frontend`.
+2. Build command: `npm run build`, output: `dist`.
+3. Deploy the backend elsewhere (e.g. Render web service from `backend/Dockerfile`).
+4. Add Vercel env var **`VITE_API_BASE`** = `https://your-api.onrender.com` (no trailing slash).
+5. Redeploy the frontend so Vite bakes in the API URL.
