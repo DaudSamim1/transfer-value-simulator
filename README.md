@@ -392,3 +392,53 @@ Redeploy the static site after the API URL is final so the build picks up `VITE_
 | Best for | **Full stack / assessment demo** | Frontend-only + external API |
 
 Docker Compose on your machine is still the fastest local experience.
+
+## Deploy on Railway
+
+Railway runs **two services** from the same repo: Docker API + Node static server for the
+React build. Config: [`backend/railway.toml`](backend/railway.toml) and
+[`frontend/railway.toml`](frontend/railway.toml).
+
+### 1. Create the project
+
+1. [railway.com/new](https://railway.com/new) → **Deploy from GitHub repo** → select this repository.
+2. You’ll start with one service; we’ll add a second.
+
+### 2. Backend service (`transfer-value-api`)
+
+1. Open the service → **Settings** → **Root Directory** → `backend`.
+2. **Settings** → **Build** → builder should use **Dockerfile** (from `railway.toml`).
+3. **Settings** → **Networking** → **Generate domain** (e.g. `transfer-value-api-production.up.railway.app`).
+4. Deploy and wait until healthy. Test: `https://<api-domain>/api/health`.
+
+Rename the service to **`transfer-value-api`** (optional but matches variable references below).
+
+### 3. Frontend service (`transfer-value-web`)
+
+1. In the same Railway project: **+ New** → **GitHub Repo** → same repository (second service).
+2. **Root Directory** → `frontend`.
+3. **Variables** → add (required at **build** time for Vite):
+
+   | Variable | Value |
+   |----------|--------|
+   | `VITE_API_BASE` | `https://${{transfer-value-api.RAILWAY_PUBLIC_DOMAIN}}` |
+
+   Replace `transfer-value-api` with your **backend service name** if different. No trailing slash.
+
+4. **Networking** → **Generate domain** for the public UI URL.
+5. Deploy. Open the frontend domain in the browser.
+
+If the UI loads but API calls fail, check **CORS** (API allows `*.up.railway.app`) and that
+`VITE_API_BASE` was set **before** the frontend build (trigger **Redeploy** after changing it).
+
+### 4. Pricing note
+
+Railway bills via **usage credits** (trial for new accounts, then pay-as-you-go). It is not
+the same as Render’s always-free web tier, but setup is fast and Docker + pandas run reliably.
+
+### Quick checklist
+
+- [ ] Backend root: `backend`, health: `/api/health`
+- [ ] Frontend root: `frontend`, `VITE_API_BASE` → `https://<api-domain>`
+- [ ] Both services have public domains
+- [ ] Search → profile → simulator works end-to-end

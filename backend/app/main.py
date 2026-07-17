@@ -23,6 +23,9 @@ def _cors_origins() -> list[str]:
     prod = os.getenv("VERCEL_PROJECT_PRODUCTION_URL")
     if prod:
         origins.append(f"https://{prod}")
+    railway = os.getenv("RAILWAY_PUBLIC_DOMAIN")
+    if railway:
+        origins.append(f"https://{railway}")
     # De-dupe while preserving order.
     seen: set[str] = set()
     unique: list[str] = []
@@ -39,7 +42,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=_cors_origins(),
-        allow_origin_regex=r"https://(.*\.vercel\.app|.*\.onrender\.com)",
+        allow_origin_regex=r"https://(.*\.vercel\.app|.*\.onrender\.com|.*\.up\.railway\.app)",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
