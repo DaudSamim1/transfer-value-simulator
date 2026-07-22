@@ -64,6 +64,76 @@ class ClubStint(BaseModel):
     market_value_out_eur: float | None = None
 
 
+class PlayingTime(BaseModel):
+    """Latest-season minutes and share of club playing time."""
+
+    season: int | None = None
+    minutes: float | None = None
+    matches: int | None = None
+    minutes_share: float | None = Field(
+        None,
+        description="Player minutes / (club games × 90) — share of available pitch time (0–1).",
+    )
+    starts: int | None = None
+    bench_appearances: int | None = None
+
+
+class ContractEnrichment(BaseModel):
+    agent_name: str | None = None
+    release_clause_eur: float | None = None
+    release_clause_source: str | None = None
+    last_transfer_fee_eur: float | None = None
+    estimated_agent_fee_eur: float | None = None
+    agent_fee_is_estimate: bool = False
+
+
+class WageInfo(BaseModel):
+    season: int | None = None
+    annual_gross_eur: float | None = None
+    weekly_gross_eur: float | None = None
+    source: str | None = None
+
+
+class XgInfo(BaseModel):
+    season: int | None = None
+    xg: float | None = None
+    xa: float | None = None
+    npxg: float | None = None
+    xg_per90: float | None = None
+    xa_per90: float | None = None
+    source: str | None = None
+
+
+class InjuryRecord(BaseModel):
+    injury_type: str | None = None
+    from_date: date | None = None
+    to_date: date | None = None
+    days_out: float | None = None
+    games_missed: float | None = None
+    source: str | None = None
+
+
+class ClubFinanceSummary(BaseModel):
+    club_id: int
+    club_name: str | None = None
+    squad_market_value_eur: float | None = None
+    net_transfer_record_eur: float | None = None
+    net_transfer_record: str | None = None
+    stadium_name: str | None = None
+    stadium_seats: int | None = None
+    average_age: float | None = None
+    foreigners_percentage: float | None = None
+
+
+class RumorItem(BaseModel):
+    title: str
+    url: str | None = None
+    published_at: date | None = None
+    summary: str | None = None
+    heat: float | None = None
+    source: str | None = None
+
+
 class PlayerProfile(BaseModel):
     player_id: int
     name: str
@@ -98,3 +168,10 @@ class PlayerProfile(BaseModel):
         default_factory=list,
         description="Clubs played for (from appearances), most recent stint first.",
     )
+    playing_time: PlayingTime | None = None
+    contract_enrichment: ContractEnrichment | None = None
+    wages: WageInfo | None = None
+    xg: XgInfo | None = None
+    injuries: list[InjuryRecord] = Field(default_factory=list)
+    club_finances: ClubFinanceSummary | None = None
+    rumors: list[RumorItem] = Field(default_factory=list)

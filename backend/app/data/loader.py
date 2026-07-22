@@ -41,6 +41,21 @@ class DataStore:
         self.player_stats: pd.DataFrame = self._read("player_stats")
         self.player_transfers: pd.DataFrame = self._read("player_transfers")
         self.player_club_stints: pd.DataFrame = self._read("player_club_stints")
+        # Enrichment tables (from build_enrichment.py). Optional so older
+        # checkouts without those artefacts still boot.
+        self.player_minutes_latest: pd.DataFrame = self._read_optional(
+            "player_minutes_latest"
+        )
+        self.player_contracts_ext: pd.DataFrame = self._read_optional(
+            "player_contracts_ext"
+        )
+        self.club_finances: pd.DataFrame = self._read_optional("club_finances")
+        self.player_injuries: pd.DataFrame = self._read_optional("player_injuries")
+        self.player_wages_latest: pd.DataFrame = self._read_optional(
+            "player_wages_latest"
+        )
+        self.player_xg_latest: pd.DataFrame = self._read_optional("player_xg_latest")
+        self.rumors: pd.DataFrame = self._read_optional("rumors")
         self.meta: dict = self._read_meta()
 
     def _read(self, name: str) -> pd.DataFrame:
@@ -50,6 +65,12 @@ class DataStore:
                 f"Prepared artefact '{path}' is missing. Run "
                 "`python scripts/build_transitions.py` (see README) first."
             )
+        return pd.read_parquet(path)
+
+    def _read_optional(self, name: str) -> pd.DataFrame:
+        path = self._data_dir / f"{name}.parquet"
+        if not path.exists():
+            return pd.DataFrame()
         return pd.read_parquet(path)
 
     def _read_meta(self) -> dict:

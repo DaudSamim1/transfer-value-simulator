@@ -13,6 +13,16 @@ export function formatEuro(value: number | null | undefined): string {
   return `€${value.toFixed(0)}`;
 }
 
+export function formatPctShare(value: number | null | undefined): string {
+  if (value == null || Number.isNaN(value)) return "-";
+  return `${(value * 100).toFixed(0)}%`;
+}
+
+export function formatMinutes(value: number | null | undefined): string {
+  if (value == null || Number.isNaN(value)) return "-";
+  return Math.round(value).toLocaleString("en-GB");
+}
+
 export function formatEuroFull(value: number | null | undefined): string {
   if (value == null || Number.isNaN(value)) return "-";
   return new Intl.NumberFormat("en-GB", {

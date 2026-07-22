@@ -210,8 +210,10 @@ backend/
     schemas/                   # Pydantic response models
     api/routes/                # thin endpoint handlers
   scripts/
-    download_data.py           # fetch raw CSVs
+    download_data.py           # fetch raw CSVs (+ game_lineups)
     build_transitions.py       # offline ETL -> data/prep/*.parquet
+    build_enrichment.py        # minutes, agents, club finances, rumors, …
+    download_external_enrichment.py  # CSV templates for wages/xG/injuries
   tests/                       # matching + value-delta unit tests
   data/prep/                   # committed prepared artefacts (served at runtime)
 frontend/
@@ -310,6 +312,9 @@ The prepared artefacts are committed, but the pipeline is fully reproducible:
 cd backend
 python scripts/download_data.py       # raw CSVs -> data/raw/ (gitignored)
 python scripts/build_transitions.py   # -> data/prep/*.parquet
+python scripts/download_external_enrichment.py  # EA FC wages/clauses + Understat xG
+python scripts/build_enrichment.py    # minutes share, agents, finances, rumors, xG
+# Optional: fill data/raw/external/player_injuries.csv, then re-run build_enrichment.py
 ```
 
 ## Environment variables

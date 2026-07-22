@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import players, transitions
+from app.api.routes import hot_players, players, squad_board, transitions
 from app.core.config import settings
 from app.data.loader import get_data_store
 
@@ -22,6 +22,8 @@ def create_app() -> FastAPI:
 
     app.include_router(players.router)
     app.include_router(transitions.router)
+    app.include_router(hot_players.router)
+    app.include_router(squad_board.router)
 
     @app.get("/api/health", tags=["meta"])
     def health() -> dict:

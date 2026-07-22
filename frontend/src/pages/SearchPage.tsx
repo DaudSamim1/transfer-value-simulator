@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
-import type { PlayerSummary } from "../api/types";
+import type { HotPlayerCard, PlayerSummary } from "../api/types";
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch";
-import { formatEuro, titleCase } from "../lib/format";
+import { formatEuro, formatPct, titleCase } from "../lib/format";
 import { ErrorState, Loading } from "../components/States";
 
 const FALLBACK_AVATAR =
@@ -22,10 +22,11 @@ function sortByValue(players: PlayerSummary[]): PlayerSummary[] {
   });
 }
 
-
 export default function SearchPage() {
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
+  const [hotPreview, setHotPreview] = useState<HotPlayerCard[]>([]);
+  const [hotLoading, setHotLoading] = useState(true);
 
   const searchFn = useCallback(
     (q: string, signal: AbortSignal) =>
@@ -39,27 +40,33 @@ export default function SearchPage() {
   );
 
   const sortedResults = useMemo(() => sortByValue(results), [results]);
+  const searching = query.trim().length >= 2;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setHotLoading(true);
+    api
+      .getHotPlayers({ limit: 3, sort: "opportunity" }, controller.signal)
+      .then((res) => setHotPreview(res.results.slice(0, 3)))
+      .catch(() => setHotPreview([]))
+      .finally(() => {
+        if (!controller.signal.aborted) setHotLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
 
   return (
     <>
-      <section className="hero">
+      <section className="hero hero-home">
         <span className="hero-eyebrow">Transfer negotiation support</span>
         <h1>
           If we sign this player,
           <em> what happens to their value?</em>
         </h1>
         <p>
-          Built for the boardroom, not the data science lab. Search a target,
-          review their profile in plain context, then stress-test a move with
-          real named precedents — the kind of evidence you can bring into a
-          negotiation.
+          Search a target, review the profile, then stress-test a move with named
+          historical comps — boardroom evidence, not a black-box guess.
         </p>
-
-        <div className="hero-features">
-          <span className="feature-chip">Named historical comps</span>
-          <span className="feature-chip">Value range, not a guess</span>
-          <span className="feature-chip">Honest uncertainty</span>
-        </div>
 
         <div className="search-box">
           <span className="search-icon" aria-hidden="true">
@@ -74,15 +81,92 @@ export default function SearchPage() {
         </div>
       </section>
 
+      {!searching && (
+        <section className="home-hot">
+          <div className="home-hot-header">
+            <div>
+              <h2 className="section-title" style={{ marginBottom: 4 }}>
+                Hot Players
+              </h2>
+              <p className="faint" style={{ margin: 0, fontSize: 13 }}>
+                Top opportunities right now — open the full board
+              </p>
+            </div>
+            <Link to="/hot-players" className="home-hot-link">
+              View all →
+            </Link>
+          </div>
+
+          {hotLoading && <Loading label="Loading hot targets..." />}
+
+          {!hotLoading && hotPreview.length > 0 && (
+            <div className="home-hot-grid">
+              {hotPreview.map((p, index) => (
+                <article
+                  key={p.player_id}
+                  className="home-hot-card"
+                  onClick={() => navigate(`/players/${p.player_id}`)}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") navigate(`/players/${p.player_id}`);
+                  }}
+                >
+                  <div className="home-hot-card-top">
+                    <span className="hot-rank">#{index + 1}</span>
+                    <span className="home-hot-score">
+                      {p.opportunity_score.toFixed(0)}
+                    </span>
+                  </div>
+                  <div className="home-hot-card-body">
+                    <img
+                      className="avatar"
+                      src={p.image_url ?? FALLBACK_AVATAR}
+                      onError={(e) => (e.currentTarget.src = FALLBACK_AVATAR)}
+                      alt=""
+                    />
+                    <div>
+                      <div className="name">{p.name}</div>
+                      <div className="meta">
+                        {p.sub_position ?? p.position ?? "-"} ·{" "}
+                        {p.club_name ?? "Free agent"}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="home-hot-stats">
+                    <span>{formatEuro(p.market_value_eur)}</span>
+                    <span
+                      className={
+                        (p.momentum_pct ?? 0) > 3
+                          ? "pos"
+                          : (p.momentum_pct ?? 0) < -3
+                            ? "neg"
+                            : ""
+                      }
+                    >
+                      {formatPct(p.momentum_pct)}
+                    </span>
+                  </div>
+                  {p.why[0] && <p className="home-hot-why">{p.why[0]}</p>}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {error && <ErrorState message={error} />}
-      {loading && <Loading label="Searching squad database..." />}
+      {loading && searching && <Loading label="Searching squad database..." />}
 
       {!loading && sortedResults.length > 0 && (
         <div className="results-header">
           <span className="results-count">
-            {sortedResults.length} player{sortedResults.length !== 1 ? "s" : ""} found
+            {sortedResults.length} player
+            {sortedResults.length !== 1 ? "s" : ""} found
           </span>
-          <span className="results-sort">Sorted by market value · highest first</span>
+          <span className="results-sort">
+            Sorted by market value · highest first
+          </span>
         </div>
       )}
 
@@ -117,11 +201,15 @@ export default function SearchPage() {
               </div>
             </div>
           ))}
-          {searched && !loading && sortedResults.length === 0 && query.trim().length >= 2 && (
-            <div className="center-state card empty-search">
-              No players match &ldquo;{query}&rdquo;. Try a surname or full name.
-            </div>
-          )}
+          {searched &&
+            !loading &&
+            sortedResults.length === 0 &&
+            query.trim().length >= 2 && (
+              <div className="center-state card empty-search">
+                No players match &ldquo;{query}&rdquo;. Try a surname or full
+                name.
+              </div>
+            )}
         </div>
       )}
     </>

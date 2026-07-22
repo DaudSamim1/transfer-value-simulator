@@ -24,6 +24,7 @@ FILES = [
     "player_valuations",
     "transfers",
     "appearances",
+    "game_lineups",  # starts / bench for minutes-share enrichment
 ]
 
 
@@ -32,7 +33,8 @@ def download(name: str) -> None:
     url = f"{BASE_URL}{name}.csv.gz"
     dest = RAW_DIR / f"{name}.csv.gz"
     print(f"  downloading {name} ...")
-    with urllib.request.urlopen(url) as resp, open(dest, "wb") as out:
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req) as resp, open(dest, "wb") as out:
         shutil.copyfileobj(resp, out)
     # Validate the gzip is readable so a truncated download fails loudly here.
     with gzip.open(dest, "rt", encoding="utf-8") as fh:

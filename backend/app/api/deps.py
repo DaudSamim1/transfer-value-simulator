@@ -9,6 +9,7 @@ from functools import lru_cache
 
 from app.data.loader import DataStore, get_data_store
 from app.repositories.club_repository import ClubRepository
+from app.repositories.enrichment_repository import EnrichmentRepository
 from app.repositories.league_repository import LeagueRepository
 from app.repositories.player_repository import PlayerRepository
 from app.repositories.player_club_stint_repository import PlayerClubStintRepository
@@ -17,11 +18,13 @@ from app.repositories.stats_repository import StatsRepository
 from app.repositories.transition_repository import TransitionRepository
 from app.repositories.valuation_repository import ValuationRepository
 from app.services.comparables_service import ComparablesService
+from app.services.hot_players_service import HotPlayersService
 from app.services.narrative_service import NarrativeService
 from app.services.percentile_service import PercentileService
 from app.services.player_service import PlayerService
 from app.services.replacement_service import ReplacementService
 from app.services.simulation_service import SimulationService
+from app.services.squad_board_service import SquadBoardService
 from app.services.valuation_service import ValuationService
 
 
@@ -39,6 +42,7 @@ def get_player_service() -> PlayerService:
         stats=StatsRepository(store),
         transfers=PlayerTransferRepository(store),
         club_stints=PlayerClubStintRepository(store),
+        enrichment=EnrichmentRepository(store),
         percentiles=PercentileService(),
     )
 
@@ -55,6 +59,21 @@ def get_simulation_service() -> SimulationService:
         valuation=ValuationService(),
         narrative=NarrativeService(),
         replacements=ReplacementService(PlayerRepository(store)),
+    )
+
+
+@lru_cache(maxsize=1)
+def get_hot_players_service() -> HotPlayersService:
+    return HotPlayersService(_store())
+
+
+@lru_cache(maxsize=1)
+def get_squad_board_service() -> SquadBoardService:
+    store = _store()
+    return SquadBoardService(
+        store=store,
+        clubs=ClubRepository(store),
+        players=PlayerRepository(store),
     )
 
 

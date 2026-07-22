@@ -15,6 +15,26 @@
     "transitions": 7505,
     "player_stats": 9327,
     "player_transfers": 35123,
-    "player_club_stints": 55854
+    "player_club_stints": 55854,
+    "player_minutes": 41519,
+    "player_minutes_latest": 16345,
+    "player_contracts_ext": 50149,
+    "club_finances": 796,
+    "player_injuries": 0,
+    "player_wages": 11563,
+    "player_wages_latest": 11563,
+    "player_xg": 7191,
+    "player_xg_latest": 3883,
+    "rumors": 77
+  },
+  "enrichment": {
+    "agent_fee_rate_estimate": 0.05,
+    "external_dir": "data\\raw\\external",
+    "notes": {
+      "wages": "Populate data/raw/external/player_wages.csv via download_external_enrichment.py",
+      "xg": "Populate data/raw/external/player_xg.csv via download_external_enrichment.py",
+      "injuries": "Populate data/raw/external/player_injuries.csv (TM scrape)",
+      "release_clauses": "Optional data/raw/external/release_clauses.csv"
+    }
   }
 }

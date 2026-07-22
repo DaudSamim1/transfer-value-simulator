@@ -1,8 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { ClubOption } from "../api/types";
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch";
 import { titleCase } from "../lib/format";
+import { CLUB_STORAGE_KEY } from "../lib/clubCache";
 
 export interface DestinationSelection {
   clubId: number;
@@ -15,11 +16,26 @@ const EMPTY_CLUBS: ClubOption[] = [];
 
 export default function DestinationPicker({
   onChange,
+  initialSelection = null,
 }: {
   onChange: (sel: DestinationSelection | null) => void;
+  /** Prefill from My Squad cache or parent state. */
+  initialSelection?: DestinationSelection | null;
 }) {
-  const [clubQuery, setClubQuery] = useState("");
-  const [selected, setSelected] = useState<DestinationSelection | null>(null);
+  const [clubQuery, setClubQuery] = useState(initialSelection?.label ?? "");
+  const [selected, setSelected] = useState<DestinationSelection | null>(
+    initialSelection
+  );
+
+  // Apply initialSelection when it arrives asynchronously (e.g. from cache load).
+  useEffect(() => {
+    if (!initialSelection) return;
+    setSelected(initialSelection);
+    setClubQuery(initialSelection.label);
+    onChange(initialSelection);
+    // Only re-run when the club id changes, not on every parent render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialSelection?.clubId]);
 
   const searchClubs = useCallback(
     (q: string, signal: AbortSignal) => api.searchClubs(q, 15, signal),
@@ -41,6 +57,7 @@ export default function DestinationPicker({
     };
     setSelected(sel);
     setClubQuery(c.club_name);
+    localStorage.setItem(CLUB_STORAGE_KEY, String(c.club_id));
     onChange(sel);
   }
 
