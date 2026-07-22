@@ -1,0 +1,9 @@
+{
+  "name": "transfer-value-simulator",
+  "private": true,
+  "description": "Monorepo root — Vercel runs frontend build; Python API lives in /api",
+  "scripts": {
+    "build": "npm run build --prefix frontend",
+    "vercel-build": "npm ci --prefix frontend && npm run build --prefix frontend"
+  }
+}

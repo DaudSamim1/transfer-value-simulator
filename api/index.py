@@ -13,3 +13,5 @@ os.environ.setdefault("DATA_DIR", str(BACKEND_DIR / "data" / "prep"))
 os.environ.setdefault("VERCEL", "1")
 
 from app.main import app  # noqa: E402  (import after env setup)
+
+__all__ = ["app"]

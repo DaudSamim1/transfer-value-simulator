@@ -266,6 +266,42 @@ npm install
 npm run dev        # http://localhost:5173, proxies /api -> :8000
 ```
 
+## Deploy on Vercel
+
+The repo is set up for a **single Vercel project**: static React build + Python
+serverless API (`api/index.py` → FastAPI).
+
+**Prerequisites**
+
+- `backend/data/prep/*.parquet` must be **committed** (they are in this repo).
+- Raw CSVs under `backend/data/raw/` are not deployed (not needed at runtime).
+
+**Steps**
+
+1. Push the repo to GitHub and import it in [Vercel](https://vercel.com/new).
+2. Use the defaults from [`vercel.json`](vercel.json) (root directory = repo root):
+   - Build: `cd frontend && npm ci && npm run build`
+   - Output: `frontend/dist`
+   - API: `/api/*` → `api/index.py`
+3. Leave **`VITE_API_BASE` unset** so the browser calls `/api` on the same host.
+4. Optional env vars (Project → Settings → Environment Variables):
+   - `CORS_ORIGINS` — extra origins, comma-separated (Vercel URLs are added automatically).
+5. Deploy. Open `/` for the app and `/api/health` to verify the API.
+
+**Notes**
+
+- First request after a cold start can be slow while parquet data loads (~5s).
+- Function memory is set to 3008 MB in `vercel.json` for pandas + in-memory tables.
+- Local Docker workflow is unchanged; Vercel is an additional deploy target.
+
+CLI alternative:
+
+```bash
+npm i -g vercel
+vercel          # preview
+vercel --prod   # production
+```
+
 ## Regenerating the data (optional)
 
 The prepared artefacts are committed, but the pipeline is fully reproducible:
@@ -278,5 +314,5 @@ python scripts/build_transitions.py   # -> data/prep/*.parquet
 
 ## Environment variables
 
-See [`.env.example`](.env.example): `FRONTEND_PORT`, `BACKEND_PORT`, and
-`DATA_DIR` (path inside the backend container to the parquet artefacts).
+See [`.env.example`](.env.example): Docker ports, `DATA_DIR`, optional `CORS_ORIGINS`
+and `VITE_API_BASE` (frontend API URL; empty on Vercel and Docker/nginx).
