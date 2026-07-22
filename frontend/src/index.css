@@ -546,7 +546,7 @@ h3 {
 
 .stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
   gap: 10px;
   margin-top: 20px;
 }
@@ -557,25 +557,27 @@ h3 {
   border-radius: 12px;
   padding: 12px 14px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .stat .k {
   color: var(--text-faint);
   font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.6px;
   font-weight: 700;
-  white-space: nowrap;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .stat .v {
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   font-weight: 800;
   margin-top: 5px;
   color: var(--text);
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-  word-break: keep-all;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .stat-money .v {
@@ -897,6 +899,150 @@ h3 {
   color: var(--text-faint);
 }
 
+/* transfer history (profile) */
+.career-history {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.career-section {
+  margin: 0;
+}
+.career-subtitle {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+}
+.career-hint {
+  font-size: 12.5px;
+  margin: 0 0 14px;
+}
+.career-value-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.career-value-pill {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--gold-soft);
+  border: 1px solid rgba(201, 168, 76, 0.28);
+  min-width: 110px;
+}
+.career-value-pill.fee {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--border-soft);
+}
+.career-value-label {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+  font-weight: 600;
+}
+.career-value-amount {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--gold);
+}
+.transfer-dot.stint-dot {
+  background: var(--accent-bright);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.transfer-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.transfer-row {
+  display: grid;
+  grid-template-columns: 88px 28px 1fr;
+  gap: 12px;
+  padding: 14px 0;
+}
+.transfer-row:not(:last-child) {
+  border-bottom: 1px solid var(--border-soft);
+}
+.transfer-date-col {
+  text-align: right;
+  padding-top: 2px;
+}
+.transfer-date {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text);
+}
+.transfer-season {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  margin-top: 2px;
+}
+.transfer-track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100%;
+}
+.transfer-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 3px var(--gold-soft);
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+.transfer-line {
+  flex: 1;
+  width: 2px;
+  background: var(--border-soft);
+  margin-top: 6px;
+  min-height: 24px;
+}
+.transfer-body {
+  padding-bottom: 4px;
+}
+.transfer-clubs {
+  font-weight: 700;
+  font-size: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.transfer-arrow {
+  color: var(--gold);
+  font-weight: 800;
+}
+.transfer-dest {
+  color: var(--accent-bright);
+}
+.transfer-meta {
+  color: var(--text-dim);
+  font-size: 12.5px;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+@media (max-width: 560px) {
+  .transfer-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .transfer-date-col {
+    text-align: left;
+  }
+  .transfer-track {
+    display: none;
+  }
+}
+
 .method {
   margin-top: 8px;
   padding-left: 18px;
@@ -958,4 +1104,130 @@ h3 {
 .page-subtitle {
   color: var(--text-dim);
   font-size: 15px;
+}
+
+.dest-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(62, 207, 142, 0.28);
+}
+.dest-selected .name {
+  font-weight: 700;
+  font-size: 15px;
+}
+.dest-selected .meta {
+  color: var(--text-dim);
+  font-size: 12.5px;
+  margin-top: 2px;
+}
+.btn.ghost {
+  background: transparent;
+  border: 1px solid var(--border-soft);
+  color: var(--text-dim);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.btn.ghost:hover {
+  color: var(--text);
+  border-color: var(--gold);
+}
+
+.squad-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.squad-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.03);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.squad-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(201, 168, 76, 0.35);
+}
+.avatar.sm {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.value-pill.compact {
+  margin-left: auto;
+  text-align: right;
+}
+.value-pill.compact .value-label {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+}
+.value-pill.compact .value {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--gold);
+}
+
+.replacement-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.replacement-row {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.03);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.replacement-row:hover {
+  border-color: rgba(240, 113, 113, 0.35);
+  background: rgba(240, 113, 113, 0.06);
+}
+.replacement-body {
+  flex: 1;
+  min-width: 0;
+}
+.replacement-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.replacement-head .name {
+  font-weight: 700;
+  font-size: 15px;
+}
+.replacement-fit {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--neg);
+}
+.replacement-rationale {
+  font-size: 12.5px;
+  color: var(--text-dim);
+  margin-top: 6px;
+  line-height: 1.45;
 }

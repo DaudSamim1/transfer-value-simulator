@@ -28,6 +28,13 @@ export function formatPct(value: number | null | undefined, withSign = true): st
   return `${sign}${value.toFixed(0)}%`;
 }
 
+export function formatTransferFee(value: number | null | undefined): string {
+  if (value == null || Number.isNaN(value) || value <= 0) {
+    return "Undisclosed / free";
+  }
+  return formatEuro(value);
+}
+
 export function titleCase(text: string | null | undefined): string {
   if (!text) return "";
   return text
@@ -39,6 +46,34 @@ export function titleCase(text: string | null | undefined): string {
 export function formatDate(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleDateString("en-GB", { year: "numeric", month: "short" });
+}
+
+/** Human-readable contract time left (Transfermarkt expiry date). */
+export function formatContractRemaining(
+  yearsRemaining: number | null | undefined,
+  expires: string | null | undefined
+): string {
+  if (yearsRemaining == null && !expires) return "Not in dataset";
+  if (yearsRemaining === 0) {
+    return expires ? `Expired (was ${formatDate(expires)})` : "Expired";
+  }
+  const parts: string[] = [];
+  if (yearsRemaining != null) {
+    if (yearsRemaining < 1) {
+      const months = Math.max(1, Math.round(yearsRemaining * 12));
+      parts.push(`${months} month${months !== 1 ? "s" : ""} left`);
+    } else {
+      parts.push(
+        `${yearsRemaining.toFixed(1).replace(/\.0$/, "")} year${
+          yearsRemaining >= 1.95 ? "s" : ""
+        } left`
+      );
+    }
+  }
+  if (expires) {
+    parts.push(`until ${formatDate(expires)}`);
+  }
+  return parts.join(" · ");
 }
 
 const CONFIDENCE_LABELS: Record<string, string> = {

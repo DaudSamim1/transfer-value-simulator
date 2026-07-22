@@ -21,6 +21,7 @@ from app.schemas.transitions import (
 )
 from app.services.comparables_service import ComparablesService, TransitionQuery
 from app.services.narrative_service import NarrativeService
+from app.services.replacement_service import ReplacementService
 from app.services.valuation_service import ValuationService
 
 MAX_NAMED_COMPS: int = 8
@@ -40,6 +41,7 @@ class SimulationService:
         comparables: ComparablesService,
         valuation: ValuationService,
         narrative: NarrativeService,
+        replacements: ReplacementService,
     ) -> None:
         self._players = players
         self._valuations = valuations
@@ -48,6 +50,7 @@ class SimulationService:
         self._comparables = comparables
         self._valuation = valuation
         self._narrative = narrative
+        self._replacements = replacements
 
     def _current_value(self, player_row: pd.Series, player_id: int) -> float:
         value = clean_float(player_row.get("market_value_in_eur"))
@@ -98,6 +101,10 @@ class SimulationService:
 
         destination, to_tier = self._resolve_destination(club_id, league_id)
         from_tier = _tier_or_default(player.get("league_tier"))
+        from_club_id = _opt_int(player.get("current_club_id"))
+        to_club_id = destination.club_id
+        from_club_tier = _club_tier(self._clubs, from_club_id, from_tier)
+        to_club_tier = _club_tier(self._clubs, to_club_id, to_tier)
         age = compute_age(player.get("date_of_birth")) or 25.0
         current_value = self._current_value(player, player_id)
         position = str(player.get("position") or "Unknown")
@@ -107,6 +114,10 @@ class SimulationService:
             age=age,
             from_tier=from_tier,
             to_tier=to_tier,
+            from_club_id=from_club_id,
+            to_club_id=to_club_id,
+            from_club_tier=from_club_tier,
+            to_club_tier=to_club_tier,
             market_value_eur=current_value,
         )
         pool = self._comparables.find(query)
@@ -133,6 +144,13 @@ class SimulationService:
             for _, r in pool.head(MAX_NAMED_COMPS).iterrows()
         ]
 
+        replacement_candidates = self._replacements.suggest(
+            destination.club_id,
+            player_id,
+            player,
+            current_value,
+        )
+
         return TransitionSimulation(
             player_id=player_id,
             player_name=str(player["name"]),
@@ -152,6 +170,7 @@ class SimulationService:
             median_delta_pct=round(forecast.median_delta_pct, 1),
             median_delta_pct_adjusted=round(forecast.median_delta_pct_adjusted, 1),
             comparables=comps,
+            replacement_candidates=replacement_candidates,
             narrative=self._narrative.build_narrative(forecast, pool, destination),
             uncertainty_note=self._narrative.build_uncertainty_note(forecast),
             method_notes=self._narrative.method_notes(forecast),
@@ -163,6 +182,30 @@ def _tier_or_default(value: object) -> int:
     if pd.isna(num):
         # Untiered/obscure league -> treat as the weakest tier and move on.
         return LEAGUE_TIER_COUNT
+    return int(num)
+
+
+def _club_tier(
+    clubs: ClubRepository, club_id: int | None, league_tier_fallback: int
+) -> int:
+    if club_id is None:
+        return league_tier_fallback
+    row = clubs.get(club_id)
+    if row is None:
+        return league_tier_fallback
+    ct = pd.to_numeric(row.get("club_tier"), errors="coerce")
+    if pd.notna(ct):
+        return int(ct)
+    lt = pd.to_numeric(row.get("tier"), errors="coerce")
+    if pd.notna(lt):
+        return int(lt)
+    return league_tier_fallback
+
+
+def _opt_int(value: object) -> int | None:
+    num = pd.to_numeric(value, errors="coerce")
+    if pd.isna(num):
+        return None
     return int(num)
 
 

@@ -35,3 +35,22 @@ class PlayerRepository:
         if row.empty:
             return None
         return row.iloc[0]
+
+    def for_club(self, club_id: int, limit: int = 40) -> pd.DataFrame:
+        """Current squad at ``club_id`` — players whose last recorded season
+        matches the club's most recent season, ranked by market value.
+        """
+        df = self._players
+        squad = df[df["current_club_id"] == club_id].copy()
+        if squad.empty:
+            return squad
+        seasons = pd.to_numeric(squad["last_season"], errors="coerce")
+        latest = seasons.max()
+        if pd.notna(latest):
+            squad = squad[seasons == latest]
+        squad = squad.sort_values(
+            "market_value_in_eur",
+            ascending=False,
+            na_position="last",
+        )
+        return squad.head(limit)

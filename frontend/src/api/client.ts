@@ -1,5 +1,6 @@
 import type {
   ClubOption,
+  ClubSquad,
   LeagueOption,
   PlayerProfile,
   SearchResponse,
@@ -47,6 +48,9 @@ export const api = {
       `/api/clubs/search?q=${encodeURIComponent(q)}&limit=${limit}`,
       signal
     ),
+
+  getClubSquad: (clubId: number, limit = 40, signal?: AbortSignal) =>
+    get<ClubSquad>(`/api/clubs/${clubId}/squad?limit=${limit}`, signal),
 
   simulate: (
     playerId: number,

@@ -30,6 +30,27 @@ class ClubOption(BaseModel):
     tier: int | None = None
 
 
+class ClubSquadMember(BaseModel):
+    """A player currently on the destination club's books."""
+
+    player_id: int
+    name: str
+    position: str | None = None
+    sub_position: str | None = None
+    age: float | None = None
+    market_value_eur: float | None = None
+    image_url: str | None = None
+
+
+class ClubSquad(BaseModel):
+    club_id: int
+    club_name: str
+    league_name: str | None = None
+    season: int | None = None
+    count: int
+    members: list[ClubSquadMember]
+
+
 class Destination(BaseModel):
     """Resolved destination the simulation ran against."""
 
@@ -39,6 +60,20 @@ class Destination(BaseModel):
     league_id: str | None = None
     league_name: str | None = None
     tier: int | None = None
+
+
+class ReplacementCandidate(BaseModel):
+    """Squad member most likely affected if the signing goes through."""
+
+    player_id: int
+    name: str
+    position: str | None = None
+    sub_position: str | None = None
+    age: float | None = None
+    market_value_eur: float | None = None
+    image_url: str | None = None
+    fit_score: float = Field(..., ge=0, le=1)
+    rationale: str
 
 
 class SimilarTransition(BaseModel):
@@ -84,6 +119,7 @@ class TransitionSimulation(BaseModel):
     median_delta_pct: float
     median_delta_pct_adjusted: float
     comparables: list[SimilarTransition]
+    replacement_candidates: list[ReplacementCandidate] = Field(default_factory=list)
 
     # Honesty layer.
     narrative: str

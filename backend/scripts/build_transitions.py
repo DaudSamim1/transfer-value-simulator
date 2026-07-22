@@ -10,6 +10,8 @@ Outputs (written to ``data/prep`` as parquet):
                            value before / value 12 months after (raw + inflation
                            adjusted), age, position, and origin/destination tiers
   - player_stats.parquet   per-90 performance metrics + within-position percentiles
+  - player_transfers.parquet  career club moves for the player profile view
+  - player_club_stints.parquet  clubs played for (from appearances), when transfers are missing
   - meta.json              build parameters and row counts for transparency
 
 Design decisions (also documented in the README):
@@ -77,9 +79,13 @@ def load_players() -> pd.DataFrame:
         "highest_market_value_in_eur",
         "image_url",
         "last_season",
+        "contract_expiration_date",
     ]
     df = df[keep].copy()
     df["date_of_birth"] = pd.to_datetime(df["date_of_birth"], errors="coerce")
+    df["contract_expiration_date"] = pd.to_datetime(
+        df["contract_expiration_date"], errors="coerce"
+    )
     df["market_value_in_eur"] = pd.to_numeric(df["market_value_in_eur"], errors="coerce")
     df["highest_market_value_in_eur"] = pd.to_numeric(
         df["highest_market_value_in_eur"], errors="coerce"
@@ -146,6 +152,36 @@ def build_league_strength(
     return league
 
 
+def enrich_clubs_with_strength(players: pd.DataFrame, clubs: pd.DataFrame) -> pd.DataFrame:
+    """Club strength = 90th-percentile squad market value, bucketed into tiers.
+
+    Used for comparable matching on *clubs* rather than leagues alone.
+    """
+    valued = players[players["market_value_in_eur"] > 0]
+    grp = valued.groupby("current_club_id")["market_value_in_eur"]
+    stats = (
+        pd.DataFrame(
+            {
+                "club_strength_score": grp.quantile(0.90),
+                "squad_valued_count": grp.size(),
+            }
+        )
+        .reset_index()
+        .rename(columns={"current_club_id": "club_id"})
+    )
+    out = clubs.merge(stats, on="club_id", how="left")
+    out["club_tier"] = np.nan
+    tiered = out[out["squad_valued_count"].fillna(0) >= 15].copy()
+    if len(tiered) >= LEAGUE_TIER_COUNT:
+        out.loc[tiered.index, "club_tier"] = pd.qcut(
+            -tiered["club_strength_score"].astype(float),
+            LEAGUE_TIER_COUNT,
+            labels=list(range(1, LEAGUE_TIER_COUNT + 1)),
+            duplicates="drop",
+        ).astype(float)
+    return out
+
+
 def _nearest_before(dates: np.ndarray, values: np.ndarray, target: np.datetime64,
                     min_date: np.datetime64) -> float | None:
     """Latest valuation with date <= target and >= min_date."""
@@ -209,9 +245,18 @@ def build_transitions(
     transfers = transfers[transfers["from_club_id"] != transfers["to_club_id"]]
 
     club_league = clubs.set_index("club_id")["league_id"].to_dict()
+    club_tier_map = clubs.set_index("club_id")["club_tier"].to_dict()
     tier_map = league.set_index("league_id")["tier"].to_dict()
     strength_map = league.set_index("league_id")["strength_score"].to_dict()
     lname_map = league.set_index("league_id")["league_name"].to_dict()
+
+    def _club_tier(club_id: int) -> int | None:
+        ct = club_tier_map.get(club_id)
+        if ct is not None and not pd.isna(ct):
+            return int(ct)
+        league_id = club_league.get(club_id)
+        lt = tier_map.get(league_id) if league_id else None
+        return int(lt) if lt is not None else None
 
     pmeta = players.set_index("player_id")[["position", "sub_position", "date_of_birth"]]
     pmeta_dob = pmeta["date_of_birth"].to_dict()
@@ -262,7 +307,11 @@ def build_transitions(
         to_league = club_league.get(int(t.to_club_id))
         from_tier = tier_map.get(from_league)
         to_tier = tier_map.get(to_league)
+        from_club_tier = _club_tier(int(t.from_club_id))
+        to_club_tier = _club_tier(int(t.to_club_id))
         if from_tier is None or to_tier is None:
+            continue
+        if from_club_tier is None or to_club_tier is None:
             continue
 
         tdate_ts = pd.Timestamp(t.transfer_date)
@@ -286,6 +335,8 @@ def build_transitions(
                 "player_id": pid,
                 "player_name": t.player_name,
                 "transfer_date": tdate_ts,
+                "from_club_id": int(t.from_club_id),
+                "to_club_id": int(t.to_club_id),
                 "from_club_name": t.from_club_name,
                 "to_club_name": t.to_club_name,
                 "from_league_id": from_league,
@@ -294,6 +345,8 @@ def build_transitions(
                 "to_league_name": lname_map.get(to_league, to_league),
                 "from_tier": int(from_tier),
                 "to_tier": int(to_tier),
+                "from_club_tier": int(from_club_tier),
+                "to_club_tier": int(to_club_tier),
                 "tier_change": int(from_tier) - int(to_tier),  # +ve = step up
                 "from_strength": strength_map.get(from_league),
                 "to_strength": strength_map.get(to_league),
@@ -361,6 +414,152 @@ def build_player_stats(players: pd.DataFrame) -> pd.DataFrame:
     return agg
 
 
+def build_player_transfers(
+    clubs: pd.DataFrame, league: pd.DataFrame, valuations: pd.DataFrame
+) -> pd.DataFrame:
+    """All club-to-club moves per player for the profile transfer history."""
+    transfers = _read_csv("transfers")
+    transfers = transfers[
+        [
+            "player_id",
+            "transfer_date",
+            "transfer_season",
+            "from_club_id",
+            "to_club_id",
+            "from_club_name",
+            "to_club_name",
+            "transfer_fee",
+            "market_value_in_eur",
+        ]
+    ].copy()
+    transfers["transfer_date"] = pd.to_datetime(transfers["transfer_date"], errors="coerce")
+    transfers = transfers.dropna(subset=["transfer_date", "from_club_id", "to_club_id"])
+    transfers = transfers[transfers["transfer_date"] <= MAX_VALID_DATE]
+    transfers = transfers[transfers["from_club_id"] != transfers["to_club_id"]]
+
+    club_league = clubs.set_index("club_id")["league_id"].to_dict()
+    lname_map = league.set_index("league_id")["league_name"].to_dict()
+
+    def _league_name(club_id: object) -> str | None:
+        if club_id is None or pd.isna(club_id):
+            return None
+        league_id = club_league.get(int(club_id))
+        if league_id is None:
+            return None
+        return lname_map.get(league_id, str(league_id))
+
+    transfers["from_league_name"] = transfers["from_club_id"].map(_league_name)
+    transfers["to_league_name"] = transfers["to_club_id"].map(_league_name)
+    transfers["transfer_fee_eur"] = pd.to_numeric(transfers["transfer_fee"], errors="coerce")
+    transfers["market_value_eur"] = pd.to_numeric(
+        transfers["market_value_in_eur"], errors="coerce"
+    )
+
+    # Fill missing stamped values from the nearest valuation on/before the move.
+    val_by_player: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+    for pid, sub in valuations.groupby("player_id"):
+        val_by_player[int(pid)] = (
+            sub["date"].values.astype("datetime64[ns]"),
+            sub["market_value_in_eur"].values.astype(float),
+        )
+    missing = transfers["market_value_eur"].isna() | (transfers["market_value_eur"] <= 0)
+    if missing.any():
+        filled = [
+            _value_at(val_by_player, int(r.player_id), pd.Timestamp(r.transfer_date))
+            for r in transfers.loc[missing].itertuples(index=False)
+        ]
+        transfers.loc[missing, "market_value_eur"] = filled
+
+    transfers = transfers.drop(
+        columns=["from_club_id", "to_club_id", "transfer_fee", "market_value_in_eur"]
+    )
+    transfers = transfers.sort_values(
+        ["player_id", "transfer_date"], ascending=[True, False]
+    )
+    return transfers.reset_index(drop=True)
+
+
+def _value_at(
+    val_by_player: dict[int, tuple[np.ndarray, np.ndarray]],
+    player_id: int,
+    when: pd.Timestamp,
+) -> float | None:
+    """Nearest valuation on/before ``when`` (falls back to first valuation after)."""
+    arrs = val_by_player.get(int(player_id))
+    if arrs is None:
+        return None
+    dates, values = arrs
+    target = np.datetime64(when)
+    before = dates <= target
+    if before.any():
+        return float(values[np.where(before)[0][-1]])
+    after = dates > target
+    if after.any():
+        return float(values[np.where(after)[0][0]])
+    return None
+
+
+def build_player_club_stints(
+    clubs: pd.DataFrame, league: pd.DataFrame, valuations: pd.DataFrame
+) -> pd.DataFrame:
+    """Clubs a player appeared for, derived from match records.
+
+    Transfermarkt's transfers table is sparse for many top players; appearances
+    still capture Barcelona → PSG → Inter Miami style career paths. Each stint
+    is annotated with market value at arrival and at the end of the stint.
+    """
+    apps = _read_csv("appearances")
+    apps = apps[["player_id", "player_club_id", "date"]].copy()
+    apps["date"] = pd.to_datetime(apps["date"], errors="coerce")
+    apps = apps.dropna(subset=["date", "player_club_id"])
+    apps = apps[apps["date"] <= MAX_VALID_DATE]
+
+    valid_clubs = set(clubs["club_id"].astype(int))
+    apps = apps[apps["player_club_id"].astype(int).isin(valid_clubs)]
+
+    club_meta = clubs.merge(
+        league[["league_id", "league_name"]], on="league_id", how="left"
+    ).set_index("club_id")
+
+    agg = (
+        apps.groupby(["player_id", "player_club_id"])
+        .agg(
+            from_date=("date", "min"),
+            to_date=("date", "max"),
+            appearances=("date", "count"),
+        )
+        .reset_index()
+    )
+    agg["club_name"] = agg["player_club_id"].map(
+        lambda cid: club_meta.loc[int(cid), "club_name"]
+    )
+    agg["league_name"] = agg["player_club_id"].map(
+        lambda cid: club_meta.loc[int(cid), "league_name"]
+        if pd.notna(club_meta.loc[int(cid), "league_name"])
+        else None
+    )
+
+    val_by_player: dict[int, tuple[np.ndarray, np.ndarray]] = {}
+    for pid, sub in valuations.groupby("player_id"):
+        val_by_player[int(pid)] = (
+            sub["date"].values.astype("datetime64[ns]"),
+            sub["market_value_in_eur"].values.astype(float),
+        )
+
+    agg["market_value_in_eur"] = [
+        _value_at(val_by_player, int(r.player_id), pd.Timestamp(r.from_date))
+        for r in agg.itertuples(index=False)
+    ]
+    agg["market_value_out_eur"] = [
+        _value_at(val_by_player, int(r.player_id), pd.Timestamp(r.to_date))
+        for r in agg.itertuples(index=False)
+    ]
+
+    agg = agg.drop(columns=["player_club_id"])
+    agg = agg.sort_values(["player_id", "from_date"], ascending=[True, False])
+    return agg.reset_index(drop=True)
+
+
 def main() -> None:
     PREP_DIR.mkdir(parents=True, exist_ok=True)
     print("Loading raw tables...")
@@ -372,11 +571,20 @@ def main() -> None:
     print("Building league strength / tiers...")
     league = build_league_strength(players, competitions)
 
+    print("Building club strength / tiers...")
+    clubs = enrich_clubs_with_strength(players, clubs)
+
     print("Building transitions (this is the analytical core)...")
     transitions = build_transitions(players, valuations, clubs, league)
 
     print("Building performance percentiles...")
     stats = build_player_stats(players)
+
+    print("Building player transfer history...")
+    player_transfers = build_player_transfers(clubs, league, valuations)
+
+    print("Building club stints from appearances...")
+    player_club_stints = build_player_club_stints(clubs, league, valuations)
 
     # Attach league name + tier onto players/clubs for the API.
     lslim = league[["league_id", "league_name", "tier", "strength_score"]]
@@ -395,6 +603,8 @@ def main() -> None:
     league.to_parquet(PREP_DIR / "leagues.parquet", index=False)
     transitions.to_parquet(PREP_DIR / "transitions.parquet", index=False)
     stats.to_parquet(PREP_DIR / "player_stats.parquet", index=False)
+    player_transfers.to_parquet(PREP_DIR / "player_transfers.parquet", index=False)
+    player_club_stints.to_parquet(PREP_DIR / "player_club_stints.parquet", index=False)
 
     meta = {
         "horizon_days": HORIZON_DAYS,
@@ -409,6 +619,8 @@ def main() -> None:
             "leagues": int(len(league)),
             "transitions": int(len(transitions)),
             "player_stats": int(len(stats)),
+            "player_transfers": int(len(player_transfers)),
+            "player_club_stints": int(len(player_club_stints)),
         },
     }
     with open(PREP_DIR / "meta.json", "w", encoding="utf-8") as fh:

@@ -22,6 +22,7 @@ function sortByValue(players: PlayerSummary[]): PlayerSummary[] {
   });
 }
 
+
 export default function SearchPage() {
   const [query, setQuery] = useState("");
   const navigate = useNavigate();

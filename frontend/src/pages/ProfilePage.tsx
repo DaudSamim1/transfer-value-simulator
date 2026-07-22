@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { PlayerProfile } from "../api/types";
-import { formatEuro, titleCase } from "../lib/format";
+import { formatContractRemaining, formatEuro, titleCase } from "../lib/format";
 import { ErrorState, Loading } from "../components/States";
+import CareerHistory from "../components/CareerHistory";
 import PercentileBars from "../components/PercentileBars";
 import ValueHistoryChart from "../components/ValueHistoryChart";
 
@@ -77,6 +78,15 @@ export default function ProfilePage() {
                 <div className="v">{profile.age ?? "-"}</div>
               </div>
               <div className="stat">
+                <div className="k">Contract</div>
+                <div className="v" style={{ fontSize: 14, lineHeight: 1.35 }}>
+                  {formatContractRemaining(
+                    profile.contract_years_remaining,
+                    profile.contract_expires
+                  )}
+                </div>
+              </div>
+              <div className="stat">
                 <div className="k">Nationality</div>
                 <div className="v" style={{ fontSize: 15 }}>
                   {profile.nationality ?? "-"}
@@ -110,6 +120,14 @@ export default function ProfilePage() {
             Model this transfer &rarr;
           </button>
         </div>
+      </div>
+
+      <div className="card">
+        <h3 className="section-title">Club &amp; transfer history</h3>
+        <CareerHistory
+          clubHistory={profile.club_history ?? []}
+          transfers={profile.transfer_history ?? []}
+        />
       </div>
 
       <div className="grid-2">

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { PlayerProfile, TransitionSimulation } from "../api/types";
+import type { ClubSquad, PlayerProfile, TransitionSimulation } from "../api/types";
 import {
   confidenceLabel,
   deltaClass,
@@ -14,13 +14,17 @@ import { ErrorState, Loading } from "../components/States";
 import DestinationPicker, {
   DestinationSelection,
 } from "../components/DestinationPicker";
+import ClubSquadPanel from "../components/ClubSquadPanel";
 import BeforeAfterChart from "../components/BeforeAfterChart";
+import ReplacementPanel from "../components/ReplacementPanel";
 
 export default function SimulatorPage() {
   const { playerId } = useParams();
   const pid = Number(playerId);
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [dest, setDest] = useState<DestinationSelection | null>(null);
+  const [squad, setSquad] = useState<ClubSquad | null>(null);
+  const [squadLoading, setSquadLoading] = useState(false);
   const [sim, setSim] = useState<TransitionSimulation | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,15 +33,39 @@ export default function SimulatorPage() {
     api.getProfile(pid).then(setProfile).catch(() => setProfile(null));
   }, [pid]);
 
+  useEffect(() => {
+    setSim(null);
+    setError(null);
+    if (!dest?.clubId) {
+      setSquad(null);
+      setSquadLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setSquadLoading(true);
+    setSquad(null);
+    api
+      .getClubSquad(dest.clubId, 40, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setSquad(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSquad(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSquadLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [dest?.clubId]);
+
   async function run() {
-    if (!dest) return;
+    if (!dest?.clubId) return;
     setRunning(true);
     setError(null);
     try {
-      const res = await api.simulate(pid, {
-        clubId: dest.clubId,
-        leagueId: dest.leagueId,
-      });
+      const res = await api.simulate(pid, { clubId: dest.clubId });
       setSim(res);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Simulation failed.");
@@ -64,34 +92,43 @@ export default function SimulatorPage() {
       </div>
 
       <div className="sim-layout">
-        {/* Controls */}
-        <div className="card">
-          <h3 className="section-title">Model a destination</h3>
-          <DestinationPicker onChange={setDest} />
-          <button
-            className="btn primary"
-            style={{ width: "100%", justifyContent: "center", marginTop: 6 }}
-            disabled={!dest || running}
-            onClick={run}
-          >
-            {running ? "Reviewing precedents..." : "Run scenario"}
-          </button>
-          {dest && (
-            <p className="faint" style={{ fontSize: 12.5, marginTop: 12 }}>
-              Testing a move to <strong>{dest.label}</strong>. We measure how
-              comparable players' values moved 12 months after a similar transfer.
-            </p>
+        <div>
+          <div className="card">
+            <h3 className="section-title">Model a destination club</h3>
+            <DestinationPicker onChange={setDest} />
+            <button
+              className="btn primary"
+              style={{ width: "100%", justifyContent: "center", marginTop: 12 }}
+              disabled={!dest?.clubId || running}
+              onClick={run}
+            >
+              {running ? "Reviewing precedents..." : "Run scenario"}
+            </button>
+            {dest && (
+              <p className="faint" style={{ fontSize: 12.5, marginTop: 12 }}>
+                Testing a move to <strong>{dest.label}</strong>. We measure how
+                comparable players&apos; values moved 12 months after a similar
+                transfer.
+              </p>
+            )}
+          </div>
+
+          {(dest || squadLoading || squad) && (
+            <ClubSquadPanel
+              squad={squad}
+              loading={squadLoading}
+              clubLabel={dest?.label ?? "club"}
+            />
           )}
         </div>
 
-        {/* Output */}
         <div>
           {error && <ErrorState message={error} />}
           {running && <Loading label="Finding comparable transitions..." />}
           {!sim && !running && !error && (
             <div className="card center-state">
-              Pick a destination and run the simulation to see the forecast and
-              the real precedents behind it.
+              Search a destination club, review their current squad, then run the
+              simulation to see the forecast and real precedents.
             </div>
           )}
           {sim && !running && <SimulationResult sim={sim} />}
@@ -103,7 +140,6 @@ export default function SimulatorPage() {
 
 function SimulationResult({ sim }: { sim: TransitionSimulation }) {
   const dcls = deltaClass(sim.expected_delta_mid_pct);
-  // Position the range span on a -100%..+100% scale for the viz.
   const scale = (pct: number) => Math.min(100, Math.max(0, (pct + 100) / 2));
   const lo = scale(sim.expected_delta_low_pct);
   const hi = scale(sim.expected_delta_high_pct);
@@ -115,9 +151,10 @@ function SimulationResult({ sim }: { sim: TransitionSimulation }) {
         <div className="row-between" style={{ marginBottom: 6 }}>
           <span className="section-title" style={{ margin: 0 }}>
             Predicted value in {sim.horizon_months} months &middot;{" "}
-            {sim.destination.league_name
-              ? titleCase(sim.destination.league_name)
-              : sim.destination.club_name}
+            {sim.destination.club_name ??
+              (sim.destination.league_name
+                ? titleCase(sim.destination.league_name)
+                : "destination")}
           </span>
           <span className={`badge ${sim.confidence}`}>
             <span className="dot" /> {confidenceLabel(sim.confidence)} confidence
@@ -174,6 +211,12 @@ function SimulationResult({ sim }: { sim: TransitionSimulation }) {
         )}
       </div>
 
+      <ReplacementPanel
+        signingName={sim.player_name}
+        clubName={sim.destination.club_name}
+        candidates={sim.replacement_candidates ?? []}
+      />
+
       <div className="card">
         <h3 className="section-title">The scout&apos;s read</h3>
         <p className="narrative">{sim.narrative}</p>
@@ -182,10 +225,10 @@ function SimulationResult({ sim }: { sim: TransitionSimulation }) {
       <div className="card">
         <div className="row-between" style={{ marginBottom: 14 }}>
           <h3 className="section-title" style={{ margin: 0 }}>
-            Similar transitions &middot; real precedents
+            Similar club moves &middot; real precedents
           </h3>
           <span className="faint" style={{ fontSize: 12.5 }}>
-            value before &rarr; ~12 months after
+            matched on clubs &middot; value before &rarr; ~12 months after
           </span>
         </div>
         {sim.comparables.length === 0 && (
@@ -196,8 +239,10 @@ function SimulationResult({ sim }: { sim: TransitionSimulation }) {
             <div>
               <div className="cname">{c.player_name}</div>
               <div className="cmeta">
-                {c.from_club_name} ({titleCase(c.from_league_name)}) &rarr;{" "}
-                {c.to_club_name} ({titleCase(c.to_league_name)})
+                {c.from_club_name ?? "Unknown"} &rarr; {c.to_club_name ?? "Unknown"}
+              </div>
+              <div className="cmeta faint">
+                {titleCase(c.from_league_name)} &rarr; {titleCase(c.to_league_name)}
               </div>
               <div className="cmeta">
                 {formatDate(c.transfer_date)} &middot; age {c.age_at_transfer} &middot;{" "}

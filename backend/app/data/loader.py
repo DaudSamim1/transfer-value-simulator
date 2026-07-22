@@ -39,6 +39,8 @@ class DataStore:
         self.leagues: pd.DataFrame = self._read("leagues")
         self.transitions: pd.DataFrame = self._read("transitions")
         self.player_stats: pd.DataFrame = self._read("player_stats")
+        self.player_transfers: pd.DataFrame = self._read("player_transfers")
+        self.player_club_stints: pd.DataFrame = self._read("player_club_stints")
         self.meta: dict = self._read_meta()
 
     def _read(self, name: str) -> pd.DataFrame:

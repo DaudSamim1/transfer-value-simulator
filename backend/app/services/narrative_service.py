@@ -39,10 +39,10 @@ class NarrativeService:
         pool: pd.DataFrame,
         destination: Destination,
     ) -> str:
-        dest = destination.league_name or destination.club_name or "this destination"
+        dest = destination.club_name or destination.league_name or "this destination"
         if forecast.sample_size == 0:
             return (
-                f"We could not find comparable historical moves into {dest} for a "
+                f"We could not find comparable historical moves to {dest} for a "
                 "player with this profile, so no evidence-based forecast is possible."
             )
 
@@ -52,7 +52,7 @@ class NarrativeService:
         names = " and ".join(top) if top else "the closest precedents"
 
         base = (
-            f"Players with a similar profile moving into {dest} have historically "
+            f"Players with a similar profile moving to clubs like {dest} have historically "
             f"{direction} a median of {magnitude:.0f}% in market value within 12 "
             f"months. Of {forecast.sample_size} comparable moves, "
             f"{forecast.share_up * 100:.0f}% gained value and "
@@ -86,7 +86,8 @@ class NarrativeService:
             "Horizon: value change measured 12 months after the transfer, applied "
             "consistently to every comparable.",
             "Similarity: same position group (hard filter), then weighted on "
-            "origin-league tier, destination-league tier, age and pre-move value.",
+            "origin club, destination club (exact club match scores highest), "
+            "club strength tier, age and pre-move value.",
             "Survivorship: comparables that lost value are included -- "
             f"{forecast.share_down * 100:.0f}% of this pool went down.",
             "Confounding: the median is also reported adjusted for general market "
